@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Patient Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card: #111827;
+    --border: #1f2d45;
+    --accent-blue: #00d4ff;
+    --accent-green: #00ff9d;
+    --accent-red: #ff3b5c;
+    --accent-orange: #ff9500;
+    --accent-yellow: #ffd60a;
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --font-mono: 'Space Mono', monospace;
+    --font-body: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 2.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .header-left h1 {
+    font-family: var(--font-mono);
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+    color: var(--accent-blue);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .header-left p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 0.3rem;
+    font-family: var(--font-mono);
+  }
+
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(0,255,157,0.08);
+    border: 1px solid rgba(0,255,157,0.2);
+    border-radius: 100px;
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    color: var(--accent-green);
+    height: fit-content;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-green);
+    animation: pulse 2s infinite;
+  }
+
+  .status-badge.alert-active {
+    background: rgba(255,59,92,0.08);
+    border-color: rgba(255,59,92,0.3);
+    color: var(--accent-red);
+  }
+
+  .status-badge.alert-active .status-dot {
+    background: var(--accent-red);
+    animation: pulse-fast 0.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  @keyframes pulse-fast {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  /* Alert Banner */
+  .alert-banner {
+    display: none;
+    background: rgba(255,59,92,0.1);
+    border: 1px solid rgba(255,59,92,0.4);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    margin-bottom: 1.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--accent-red);
+    animation: flash 1s infinite;
+  }
+
+  .alert-banner.show { display: flex; align-items: center; gap: 0.8rem; }
+
+  @keyframes flash {
+    0%, 100% { border-color: rgba(255,59,92,0.4); }
+    50% { border-color: rgba(255,59,92,0.9); }
+  }
+
+  /* Vitals Grid */
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.2rem;
+    margin-bottom: 2rem;
+  }
+
+  .vital-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .vital-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent-blue));
+    opacity: 0.6;
+  }
+
+  .vital-card.warning {
+    border-color: rgba(255,149,0,0.4);
+    box-shadow: 0 0 20px rgba(255,149,0,0.08);
+  }
+
+  .vital-card.warning::before { background: var(--accent-orange); opacity: 1; }
+
+  .vital-card.critical {
+    border-color: rgba(255,59,92,0.5);
+    box-shadow: 0 0 25px rgba(255,59,92,0.12);
+    animation: card-flash 1s infinite;
+  }
+
+  .vital-card.critical::before { background: var(--accent-red); opacity: 1; }
+
+  @keyframes card-flash {
+    0%, 100% { box-shadow: 0 0 25px rgba(255,59,92,0.12); }
+    50% { box-shadow: 0 0 35px rgba(255,59,92,0.25); }
+  }
+
+  .vital-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    margin-bottom: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .vital-icon { font-size: 1rem; }
+
+  .vital-value {
+    font-family: var(--font-mono);
+    font-size: clamp(2.2rem, 5vw, 3rem);
+    font-weight: 700;
+    color: var(--card-accent, var(--accent-blue));
+    line-height: 1;
+    margin-bottom: 0.3rem;
+    transition: color 0.3s;
+  }
+
+  .vital-unit {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+  }
+
+  .vital-status {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    padding: 0.2rem 0.6rem;
+    border-radius: 100px;
+    background: rgba(0,255,157,0.1);
+    color: var(--accent-green);
+    border: 1px solid rgba(0,255,157,0.2);
+  }
+
+  .vital-status.warn {
+    background: rgba(255,149,0,0.1);
+    color: var(--accent-orange);
+    border-color: rgba(255,149,0,0.3);
+  }
+
+  .vital-status.crit {
+    background: rgba(255,59,92,0.1);
+    color: var(--accent-red);
+    border-color: rgba(255,59,92,0.3);
+  }
+
+  /* HR card */
+  #hr-card { --card-accent: #ff3b5c; }
+  /* SpO2 card */
+  #spo2-card { --card-accent: #00d4ff; }
+  /* Temp card */
+  #temp-card { --card-accent: #ff9500; }
+  /* Alert card */
+  #alert-card { --card-accent: #ffd60a; }
+
+  /* Chart Section */
+  .charts-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .section-title {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    margin-bottom: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .thingspeak-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+
+  .chart-frame {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #0d1520;
+  }
+
+  .chart-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    padding: 0.5rem 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .chart-frame iframe {
+    width: 100%;
+    height: 200px;
+    border: none;
+    display: block;
+    filter: invert(1) hue-rotate(180deg) brightness(0.9);
+  }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer-info {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+
+  .last-updated {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+
+  #update-time { color: var(--accent-blue); }
+
+  /* Loading state */
+  .loading {
+    display: inline-block;
+    width: 40px;
+    height: 8px;
+    background: linear-gradient(90deg, var(--border) 25%, var(--accent-blue) 50%, var(--border) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 4px;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .vitals-grid { grid-template-columns: repeat(2, 1fr); }
+    .thingspeak-charts { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <h1>⚕ Smart Patient Monitor</h1>
+      <p>IIIT Hyderabad · IoT Lab Project 10 · Real-time Vitals</p>
+    </div>
+    <div class="status-badge" id="status-badge">
+      <div class="status-dot"></div>
+      <span id="status-text">LIVE MONITORING</span>
+    </div>
+  </header>
+
+  <!-- Alert Banner -->
+  <div class="alert-banner" id="alert-banner">
+    <span>⚠</span>
+    <span id="alert-message">Alert detected</span>
+  </div>
+
+  <!-- Vitals Cards -->
+  <div class="vitals-grid">
+
+    <div class="vital-card" id="hr-card">
+      <div class="vital-label"><span class="vital-icon">❤️</span> Heart Rate</div>
+      <div class="vital-value" id="hr-value"><span class="loading"></span></div>
+      <div class="vital-unit">BPM</div>
+      <div class="vital-status" id="hr-status">NORMAL</div>
+    </div>
+
+    <div class="vital-card" id="spo2-card">
+      <div class="vital-label"><span class="vital-icon">🩸</span> Blood Oxygen</div>
+      <div class="vital-value" id="spo2-value"><span class="loading"></span></div>
+      <div class="vital-unit">SpO2 %</div>
+      <div class="vital-status" id="spo2-status">NORMAL</div>
+    </div>
+
+    <div class="vital-card" id="temp-card">
+      <div class="vital-label"><span class="vital-icon">🌡️</span> Temperature</div>
+      <div class="vital-value" id="temp-value"><span class="loading"></span></div>
+      <div class="vital-unit">°C</div>
+      <div class="vital-status" id="temp-status">NORMAL</div>
+    </div>
+
+    <div class="vital-card" id="alert-card">
+      <div class="vital-label"><span class="vital-icon">⚠️</span> Alert Level</div>
+      <div class="vital-value" id="alert-value"><span class="loading"></span></div>
+      <div class="vital-unit">0=Normal · 1=Warn · 2=Critical</div>
+      <div class="vital-status" id="alert-status">NORMAL</div>
+    </div>
+
+  </div>
+
+  <!-- ThingSpeak Charts -->
+  <div class="charts-section">
+    <div class="section-title">Historical Charts from ThingSpeak</div>
+    <div class="thingspeak-charts">
+      <div class="chart-frame">
+        <div class="chart-label">❤️ Heart Rate Trend</div>
+        <iframe src="https://thingspeak.com/channels/3324268/charts/1?bgcolor=%230a0e1a&color=%23ff3b5c&dynamic=true&results=60&type=line&update=15"></iframe>
+      </div>
+      <div class="chart-frame">
+        <div class="chart-label">🩸 SpO2 Trend</div>
+        <iframe src="https://thingspeak.com/channels/3324268/charts/2?bgcolor=%230a0e1a&color=%2300d4ff&dynamic=true&results=60&type=line&update=15"></iframe>
+      </div>
+      <div class="chart-frame">
+        <div class="chart-label">🌡️ Temperature Trend</div>
+        <iframe src="https://thingspeak.com/channels/3324268/charts/3?bgcolor=%230a0e1a&color=%23ff9500&dynamic=true&results=60&type=line&update=15"></iframe>
+      </div>
+      <div class="chart-frame">
+        <div class="chart-label">⚠️ Alert Status</div>
+        <iframe src="https://thingspeak.com/channels/3324268/charts/4?bgcolor=%230a0e1a&color=%23ffd60a&dynamic=true&results=60&type=line&update=15"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-info">Project 10 · Member C: Cloud & Network · ThingSpeak API</div>
+    <div class="last-updated">Last updated: <span id="update-time">--:--:--</span></div>
+  </div>
+
+</div>
+
+<script>
+  // ─── CONFIG ───────────────────────────────────────────────
+  const CHANNEL_ID = "3324268";
+  const READ_API_KEY = "75TLSFIVRC1URVAQ"; // Replace with your Read API Key
+  const REFRESH_INTERVAL = 15000; // 15 seconds
+  // ──────────────────────────────────────────────────────────
+
+const API_URL = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds/last.json?api_key=${READ_API_KEY}`;
+
+  async function fetchVitals() {
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+
+      const hr   = parseFloat(data.field1) || 0;
+      const spo2 = parseFloat(data.field2) || 0;
+      const temp = parseFloat(data.field3) || 0;
+      const alert = parseInt(data.field4)  || 0;
+
+      updateCard("hr", hr, "BPM",
+        hr > 130 ? "critical" : hr > 100 ? "warning" : "normal",
+        hr > 130 ? "CRITICAL" : hr > 100 ? "WARNING" : "NORMAL"
+      );
+
+      updateCard("spo2", spo2, "%",
+        spo2 < 90 ? "critical" : spo2 < 95 ? "warning" : "normal",
+        spo2 < 90 ? "CRITICAL" : spo2 < 95 ? "WARNING" : "NORMAL"
+      );
+
+      updateCard("temp", temp.toFixed(1), "°C",
+        temp > 39 ? "critical" : temp > 37.5 ? "warning" : "normal",
+        temp > 39 ? "CRITICAL" : temp > 37.5 ? "WARNING" : "NORMAL"
+      );
+
+      updateCard("alert", alert, "",
+        alert >= 2 ? "critical" : alert === 1 ? "warning" : "normal",
+        alert >= 2 ? "CRITICAL" : alert === 1 ? "WARNING" : "NORMAL"
+      );
+
+      // Global alert banner
+      const alertBanner = document.getElementById("alert-banner");
+      const statusBadge = document.getElementById("status-badge");
+      const statusText  = document.getElementById("status-text");
+      const alertMsg    = document.getElementById("alert-message");
+
+      if (hr > 130 || spo2 < 90 || temp > 39 || alert >= 2) {
+        alertBanner.classList.add("show");
+        statusBadge.classList.add("alert-active");
+        statusText.textContent = "EMERGENCY ALERT";
+        let msgs = [];
+        if (hr > 130)  msgs.push(`HR=${hr} bpm (Tachycardia)`);
+        if (spo2 < 90) msgs.push(`SpO2=${spo2}% (Critical Hypoxia)`);
+        if (temp > 39) msgs.push(`Temp=${temp}°C (High Fever)`);
+        alertMsg.textContent = "⚠ EMERGENCY: " + msgs.join(" | ");
+      } else if (hr > 100 || spo2 < 95 || temp > 37.5 || alert === 1) {
+        alertBanner.classList.add("show");
+        statusBadge.classList.remove("alert-active");
+        statusText.textContent = "WARNING ACTIVE";
+        let msgs = [];
+        if (hr > 100)  msgs.push(`HR=${hr} bpm (Elevated)`);
+        if (spo2 < 95) msgs.push(`SpO2=${spo2}% (Low)`);
+        if (temp > 37.5) msgs.push(`Temp=${temp}°C (Fever)`);
+        alertMsg.textContent = "⚠ WARNING: " + msgs.join(" | ");
+      } else {
+        alertBanner.classList.remove("show");
+        statusBadge.classList.remove("alert-active");
+        statusText.textContent = "LIVE MONITORING";
+      }
+
+      // Update timestamp
+      const now = new Date();
+      document.getElementById("update-time").textContent =
+        now.toLocaleTimeString();
+
+    } catch (err) {
+      console.error("Fetch error:", err);
+    }
+  }
+
+  function updateCard(id, value, unit, level, statusText) {
+    const valueEl  = document.getElementById(`${id}-value`);
+    const statusEl = document.getElementById(`${id}-status`);
+    const card     = document.getElementById(`${id}-card`);
+
+    valueEl.textContent  = value;
+    statusEl.textContent = statusText;
+
+    card.classList.remove("warning", "critical");
+    statusEl.classList.remove("warn", "crit");
+
+    if (level === "warning") {
+      card.classList.add("warning");
+      statusEl.classList.add("warn");
+    } else if (level === "critical") {
+      card.classList.add("critical");
+      statusEl.classList.add("crit");
+    }
+  }
+
+  // Fetch immediately then every 15s
+  fetchVitals();
+  setInterval(fetchVitals, REFRESH_INTERVAL);
+</script>
+</body>
+</html>
